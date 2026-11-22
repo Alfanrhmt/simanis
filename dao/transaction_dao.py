@@ -1,0 +1,164 @@
+
+from database.connection import get_connection
+from models import Transaction
+
+
+class TransactionDAO:
+
+    def add(self, transaction):
+        if transaction.transaction_type not in ("MASUK", "KELUAR"):
+            raise ValueError("Jenis transaksi tidak valid.")
+
+        if not transaction.details:
+            raise ValueError("Transaksi belum memiliki detail produk.")
+
+        if transaction.user_id is None:
+            raise ValueError("Pengguna transaksi harus ditentukan.")
+
+        transaction.calculateTotal()
+
+        connection = get_connection()
+
+        try:
+            cursor = connection.execute("""
+                INSERT INTO transactions (
+                    transaction_code,
+                    transaction_type,
+                    transaction_date,
+                    user_id,
+                    notes,
+                    total
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                transaction.transaction_code,
+                transaction.transaction_type,
+                transaction.transaction_date,
+                transaction.user_id,
+                transaction.notes,
+                transaction.total
+            ))
+
+            transaction_id = cursor.lastrowid
+
+            for detail in transaction.details:
+
+                product_id = detail["product_id"]
+                quantity = detail["quantity"]
+                unit_price = detail["unit_price"]
+                subtotal = detail["subtotal"]
+
+                product = connection.execute("""
+                    SELECT stock FROM products
+                    WHERE product_id = ?
+                """, (product_id,)).fetchone()
+
+                if product is None:
+                    raise ValueError(
+                        f"Produk ID {product_id} tidak ditemukan."
+                    )
+
+                current_stock = product["stock"]
+
+                if transaction.transaction_type == "KELUAR":
+                    if current_stock < quantity:
+                        raise ValueError(
+                            f"Stok produk ID {product_id} tidak mencukupi."
+                        )
+
+                    new_stock = current_stock - quantity
+
+                else:
+                    new_stock = current_stock + quantity
+
+                connection.execute("""
+                    INSERT INTO transaction_details (
+                        transaction_id,
+                        product_id,
+                        quantity,
+                        unit_price,
+                        subtotal
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    transaction_id,
+                    product_id,
+                    quantity,
+                    unit_price,
+                    subtotal
+                ))
+
+                connection.execute("""
+                    UPDATE products
+                    SET stock = ?
+                    WHERE product_id = ?
+                """, (new_stock, product_id))
+
+            connection.commit()
+
+            transaction.transaction_id = transaction_id
+
+            return transaction
+
+        except Exception:
+            connection.rollback()
+            raise
+
+        finally:
+            connection.close()
+
+    def get_all(self):
+        connection = get_connection()
+
+        try:
+            rows = connection.execute("""
+                SELECT
+                    t.*,
+                    u.full_name
+                FROM transactions t
+                JOIN users u ON t.user_id = u.user_id
+                ORDER BY t.transaction_id DESC
+            """).fetchall()
+
+            return [dict(row) for row in rows]
+
+        finally:
+            connection.close()
+
+    def get_details(self, transaction_id):
+        connection = get_connection()
+
+        try:
+            rows = connection.execute("""
+                SELECT
+                    td.*,
+                    p.name AS product_name,
+                    p.sku
+                FROM transaction_details td
+                JOIN products p
+                    ON td.product_id = p.product_id
+                WHERE td.transaction_id = ?
+            """, (transaction_id,)).fetchall()
+
+            return [dict(row) for row in rows]
+
+        finally:
+            connection.close()
+
+    def get_by_type(self, transaction_type):
+        if transaction_type not in ("MASUK", "KELUAR"):
+            raise ValueError("Jenis transaksi tidak valid.")
+
+        connection = get_connection()
+
+        try:
+            rows = connection.execute("""
+                SELECT * FROM transactions
+                WHERE transaction_type = ?
+                ORDER BY transaction_date DESC
+            """, (transaction_type,)).fetchall()
+
+            return [dict(row) for row in rows]
+
+        finally:
+            connection.close()
