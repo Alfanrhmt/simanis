@@ -45,16 +45,31 @@ class ProductForm(QDialog):
                 padding: 7px;
             }
 
+            QLineEdit:focus, QComboBox:focus,
+            QDoubleSpinBox:focus, QSpinBox:focus {
+                border: 1px solid #2563eb;
+            }
+
             QPushButton {
                 background-color: #2563eb;
                 color: white;
                 border: none;
                 border-radius: 5px;
                 padding: 8px 15px;
+                font-weight: bold;
             }
 
             QPushButton:hover {
                 background-color: #1d4ed8;
+            }
+
+            QPushButton:pressed {
+                background-color: #1e40af;
+            }
+
+            QPushButton:disabled {
+                background-color: #94a3b8;
+                color: #e2e8f0;
             }
         """)
 

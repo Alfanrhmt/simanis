@@ -39,3 +39,19 @@ class DashboardController:
                 "message": str(error),
                 "data": None
             }
+    def get_monthly_transaction_report(self):
+        try:
+            data = self.report_service.get_monthly_transaction_report()
+
+            return {
+                "success": True,
+                "message": "Data transaksi bulanan berhasil diambil.",
+                "data": data
+            }
+
+        except Exception as error:
+            return {
+                "success": False,
+                "message": str(error),
+                "data": None
+            }
