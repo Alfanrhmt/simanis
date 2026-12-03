@@ -2,9 +2,12 @@
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout,
     QHBoxLayout, QFrame, QPushButton,
-    QMessageBox
+    QMessageBox, QGridLayout, QStackedWidget,
+    QScrollArea
 )
+
 from PySide6.QtCore import Qt, QPointF, QRectF
+
 from PySide6.QtGui import (
     QPainter, QPen, QColor, QFont, QPainterPath
 )
@@ -16,14 +19,17 @@ class StockMovementChart(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+
         self.data = []
-        self.setMinimumHeight(400)
+        self.setMinimumHeight(300)
+        self.setMaximumHeight(400)
 
     def set_data(self, data):
         self.data = data
         self.update()
 
     def paintEvent(self, event):
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(self.rect(), QColor("#ffffff"))
@@ -68,6 +74,7 @@ class StockMovementChart(QWidget):
 
         # Garis dan angka sumbu Y
         for i in range(6):
+
             value = maximum - (
                 (maximum - minimum) * i / 5
             )
@@ -109,6 +116,7 @@ class StockMovementChart(QWidget):
 
         # Garis grafik
         if len(points) > 1:
+
             path = QPainterPath()
             path.moveTo(points[0])
 
@@ -124,16 +132,19 @@ class StockMovementChart(QWidget):
                     Qt.RoundJoin
                 )
             )
+
             painter.drawPath(path)
 
         # Titik dan nilai stok
         for index, point in enumerate(points):
+
             painter.setPen(Qt.NoPen)
             painter.setBrush(QColor("#2563eb"))
             painter.drawEllipse(point, 5, 5)
 
             painter.setPen(QColor("#1e293b"))
             painter.setFont(QFont("Segoe UI", 8))
+
             painter.drawText(
                 QRectF(
                     point.x() - 25,
@@ -152,6 +163,7 @@ class StockMovementChart(QWidget):
         painter.setFont(QFont("Segoe UI", 8))
 
         for i in range(label_count):
+
             index = (
                 0 if label_count == 1
                 else round(i * (count - 1) / (label_count - 1))
@@ -180,6 +192,155 @@ class StockMovementChart(QWidget):
         )
 
 
+class MonthlyTransactionChart(QWidget):
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self.data = []
+        self.setMinimumHeight(300)
+        self.setMaximumHeight(400)
+
+    def set_data(self, data):
+        self.data = data
+        self.update()
+
+    def paintEvent(self, event):
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.fillRect(self.rect(), QColor("#ffffff"))
+
+        if not self.data:
+            painter.setPen(QColor("#64748b"))
+            painter.drawText(
+                self.rect(),
+                Qt.AlignCenter,
+                "Belum ada transaksi bulanan."
+            )
+            return
+
+        width = self.width()
+        height = self.height()
+
+        left = 65
+        right = width - 25
+        top = 45
+        bottom = height - 75
+
+        chart_width = right - left
+        chart_height = bottom - top
+
+        maximum = max(
+            max(item["total_masuk"], item["total_keluar"])
+            for item in self.data
+        )
+
+        maximum = max(maximum * 1.2, 1)
+
+        painter.setFont(QFont("Segoe UI", 9))
+
+        # Garis horizontal dan sumbu Y
+        for i in range(6):
+
+            value = maximum * (5 - i) / 5
+            y = top + chart_height * i / 5
+
+            painter.setPen(QPen(QColor("#e2e8f0"), 1))
+            painter.drawLine(
+                int(left), int(y),
+                int(right), int(y)
+            )
+
+            painter.setPen(QColor("#64748b"))
+            painter.drawText(
+                QRectF(5, y - 10, 50, 20),
+                Qt.AlignRight | Qt.AlignVCenter,
+                str(round(value))
+            )
+
+        group_width = chart_width / len(self.data)
+        bar_width = min(25, group_width * 0.25)
+
+        for index, item in enumerate(self.data):
+
+            center_x = left + group_width * (index + 0.5)
+
+            masuk_height = (
+                item["total_masuk"] / maximum
+            ) * chart_height
+
+            keluar_height = (
+                item["total_keluar"] / maximum
+            ) * chart_height
+
+            # Grafik barang masuk
+            masuk_x = center_x - bar_width - 2
+            masuk_y = bottom - masuk_height
+
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor("#16a34a"))
+
+            painter.drawRoundedRect(
+                QRectF(
+                    masuk_x,
+                    masuk_y,
+                    bar_width,
+                    masuk_height
+                ),
+                3, 3
+            )
+
+            # Grafik barang keluar
+            keluar_x = center_x + 2
+            keluar_y = bottom - keluar_height
+
+            painter.setBrush(QColor("#dc2626"))
+
+            painter.drawRoundedRect(
+                QRectF(
+                    keluar_x,
+                    keluar_y,
+                    bar_width,
+                    keluar_height
+                ),
+                3, 3
+            )
+
+            # Label bulan
+            painter.setPen(QColor("#64748b"))
+
+            painter.drawText(
+                QRectF(
+                    center_x - group_width / 2,
+                    bottom + 12,
+                    group_width,
+                    25
+                ),
+                Qt.AlignCenter,
+                item["month"]
+            )
+
+        # Legenda
+        legend_y = height - 25
+
+        painter.setBrush(QColor("#16a34a"))
+        painter.drawRect(190, legend_y, 12, 12)
+
+        painter.setPen(QColor("#475569"))
+        painter.drawText(
+            208, legend_y + 11, "Barang Masuk"
+        )
+
+        painter.setBrush(QColor("#dc2626"))
+        painter.drawRect(310, legend_y, 12, 12)
+
+        painter.setPen(QColor("#475569"))
+        painter.drawText(
+            328, legend_y + 11, "Barang Keluar"
+        )
+
+
 class DashboardPage(QWidget):
 
     def __init__(self):
@@ -200,7 +361,7 @@ class DashboardPage(QWidget):
                 color: #1e293b;
             }
 
-            QFrame#chartCard {
+            QFrame#chartCard, QFrame#statCard {
                 background-color: white;
                 border: 1px solid #e2e8f0;
                 border-radius: 10px;
@@ -210,11 +371,26 @@ class DashboardPage(QWidget):
                 color: #1e293b;
                 font-size: 18px;
                 font-weight: bold;
+                background-color: transparent;
             }
 
             QLabel#chartSubtitle {
                 color: #64748b;
                 font-size: 12px;
+                background-color: transparent;
+            }
+
+            QLabel#statTitle {
+                color: #64748b;
+                font-size: 13px;
+                background-color: transparent;
+            }
+
+            QLabel#statValue {
+                color: #1e293b;
+                font-size: 27px;
+                font-weight: bold;
+                background-color: transparent;
             }
 
             QPushButton {
@@ -229,16 +405,104 @@ class DashboardPage(QWidget):
             QPushButton:hover {
                 background-color: #1d4ed8;
             }
+
+            QPushButton:pressed {
+                background-color: #1e40af;
+            }
+
+            QPushButton#chartSwitch {
+                background-color: #e2e8f0;
+                color: #475569;
+            }
+
+            QPushButton#chartSwitch:hover {
+                background-color: #cbd5e1;
+            }
+
+            QPushButton#chartSwitch:checked {
+                background-color: #2563eb;
+                color: white;
+            }
+
+            QScrollArea {
+                border: none;
+                background-color: #f4f6f9;
+            }
+
+            QScrollBar:vertical {
+                background-color: #e2e8f0;
+                width: 9px;
+                margin: 0px;
+                border-radius: 4px;
+            }
+
+            QScrollBar::handle:vertical {
+                background-color: #94a3b8;
+                min-height: 30px;
+                border-radius: 4px;
+            }
+
+            QScrollBar::handle:vertical:hover {
+                background-color: #64748b;
+            }
+
+            QScrollBar::add-line:vertical,
+            QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
         """)
 
         self.setup_ui()
         self.load_data()
 
+    def create_stat_card(self, title, color):
+
+        card = QFrame()
+        card.setObjectName("statCard")
+        card.setMinimumHeight(115)
+
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 15, 18, 15)
+
+        title_label = QLabel(title)
+        title_label.setObjectName("statTitle")
+
+        value_label = QLabel("0")
+        value_label.setObjectName("statValue")
+        value_label.setStyleSheet(f"color: {color};")
+
+        layout.addWidget(title_label)
+        layout.addWidget(value_label)
+        layout.addStretch()
+
+        return card, value_label
+
     def setup_ui(self):
 
+        # Layout utama halaman
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(25, 25, 25, 25)
-        main_layout.setSpacing(20)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Scroll area
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+
+        scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
+        )
+
+        scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
+
+        scroll_area.setFrameShape(QFrame.NoFrame)
+
+        # Widget penampung konten
+        content_widget = QWidget()
+
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(25, 25, 25, 25)
+        content_layout.setSpacing(20)
 
         # Header
         header = QHBoxLayout()
@@ -253,44 +517,185 @@ class DashboardPage(QWidget):
         header.addStretch()
         header.addWidget(refresh_button)
 
-        main_layout.addLayout(header)
+        content_layout.addLayout(header)
+
+        # Statistik
+        stats_layout = QGridLayout()
+        stats_layout.setSpacing(15)
+
+        product_card, self.total_products_label = (
+            self.create_stat_card("Total Produk", "#2563eb")
+        )
+
+        supplier_card, self.total_suppliers_label = (
+            self.create_stat_card("Total Supplier", "#16a34a")
+        )
+
+        low_stock_card, self.low_stock_label = (
+            self.create_stat_card("Stok Menipis", "#dc2626")
+        )
+
+        stats_layout.addWidget(product_card, 0, 0)
+        stats_layout.addWidget(supplier_card, 0, 1)
+        stats_layout.addWidget(low_stock_card, 0, 2)
+
+        content_layout.addLayout(stats_layout)
 
         # Grafik
         chart_card = QFrame()
         chart_card.setObjectName("chartCard")
 
         chart_layout = QVBoxLayout(chart_card)
-        chart_layout.setContentsMargins(20, 20, 20, 15)
+        chart_layout.setContentsMargins(20, 15, 20, 15)
         chart_layout.setSpacing(10)
 
-        chart_title = QLabel("Grafik Pergerakan Total Stok")
-        chart_title.setObjectName("chartTitle")
+        chart_header = QHBoxLayout()
 
-        chart_subtitle = QLabel(
-            "Perubahan stok masuk dan keluar berdasarkan tanggal transaksi"
+        self.chart_title = QLabel(
+            "Grafik Pergerakan Total Stok"
         )
-        chart_subtitle.setObjectName("chartSubtitle")
+
+        self.chart_title.setObjectName("chartTitle")
+
+        chart_header.addWidget(self.chart_title)
+        chart_header.addStretch()
+
+        # Tombol pergantian grafik
+        self.stock_button = QPushButton("Total Stok")
+        self.stock_button.setObjectName("chartSwitch")
+        self.stock_button.setCheckable(True)
+        self.stock_button.setChecked(True)
+
+        self.monthly_button = QPushButton("Transaksi Bulanan")
+        self.monthly_button.setObjectName("chartSwitch")
+        self.monthly_button.setCheckable(True)
+
+        self.stock_button.clicked.connect(
+            lambda: self.change_chart(0)
+        )
+
+        self.monthly_button.clicked.connect(
+            lambda: self.change_chart(1)
+        )
+
+        chart_header.addWidget(self.stock_button)
+        chart_header.addWidget(self.monthly_button)
+
+        chart_layout.addLayout(chart_header)
+
+        self.chart_subtitle = QLabel(
+            "Perubahan stok berdasarkan tanggal transaksi"
+        )
+
+        self.chart_subtitle.setObjectName("chartSubtitle")
+
+        chart_layout.addWidget(self.chart_subtitle)
+
+        # Stack dua grafik
+        self.chart_stack = QStackedWidget()
 
         self.stock_chart = StockMovementChart()
+        self.monthly_chart = MonthlyTransactionChart()
 
-        chart_layout.addWidget(chart_title)
-        chart_layout.addWidget(chart_subtitle)
-        chart_layout.addWidget(self.stock_chart)
+        self.chart_stack.addWidget(self.stock_chart)
+        self.chart_stack.addWidget(self.monthly_chart)
 
-        main_layout.addWidget(chart_card)
+        chart_layout.addWidget(self.chart_stack)
 
-        main_layout.addStretch()
+        content_layout.addWidget(chart_card)
+        content_layout.addStretch()
+
+        # Masukkan konten ke scroll area
+        scroll_area.setWidget(content_widget)
+
+        main_layout.addWidget(scroll_area)
+
+    def change_chart(self, index):
+
+        self.chart_stack.setCurrentIndex(index)
+
+        self.stock_button.setChecked(index == 0)
+        self.monthly_button.setChecked(index == 1)
+
+        if index == 0:
+
+            self.chart_title.setText(
+                "Grafik Pergerakan Total Stok"
+            )
+
+            self.chart_subtitle.setText(
+                "Perubahan stok berdasarkan tanggal transaksi"
+            )
+
+        else:
+
+            self.chart_title.setText(
+                "Grafik Transaksi Bulanan"
+            )
+
+            self.chart_subtitle.setText(
+                "Perbandingan kuantitas barang masuk dan keluar per bulan"
+            )
 
     def load_data(self):
 
-        result = self.controller.get_stock_movement_history()
+        # Statistik dashboard
+        summary = self.controller.get_summary()
 
-        if not result["success"]:
+        if not summary["success"]:
+
             QMessageBox.warning(
                 self,
-                "Gagal Memuat Grafik",
-                result["message"]
+                "Gagal Memuat Statistik",
+                summary["message"]
             )
+
             return
 
-        self.stock_chart.set_data(result["data"])
+        data = summary["data"]
+
+        self.total_products_label.setText(
+            str(data["total_products"])
+        )
+
+        self.total_suppliers_label.setText(
+            str(data["total_suppliers"])
+        )
+
+        self.low_stock_label.setText(
+            str(data["low_stock"])
+        )
+
+        # Grafik total stok
+        stock_result = (
+            self.controller.get_stock_movement_history()
+        )
+
+        if not stock_result["success"]:
+
+            QMessageBox.warning(
+                self,
+                "Gagal Memuat Grafik Stok",
+                stock_result["message"]
+            )
+
+            return
+
+        self.stock_chart.set_data(stock_result["data"])
+
+        # Grafik transaksi bulanan
+        monthly_result = (
+            self.controller.get_monthly_transaction_report()
+        )
+
+        if not monthly_result["success"]:
+
+            QMessageBox.warning(
+                self,
+                "Gagal Memuat Grafik Bulanan",
+                monthly_result["message"]
+            )
+
+            return
+
+        self.monthly_chart.set_data(monthly_result["data"])

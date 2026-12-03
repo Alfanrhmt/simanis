@@ -232,3 +232,43 @@ class ReportService:
 
         finally:
             connection.close()
+    
+    def get_monthly_transaction_report(self):
+        connection = get_connection()
+
+        try:
+            rows = connection.execute("""
+                SELECT
+                    strftime('%Y-%m', t.transaction_date) AS month,
+
+                    SUM(
+                        CASE
+                            WHEN t.transaction_type = 'MASUK'
+                            THEN td.quantity
+                            ELSE 0
+                        END
+                    ) AS total_masuk,
+
+                    SUM(
+                        CASE
+                            WHEN t.transaction_type = 'KELUAR'
+                            THEN td.quantity
+                            ELSE 0
+                        END
+                    ) AS total_keluar
+
+                FROM transactions t
+                JOIN transaction_details td
+                    ON t.transaction_id = td.transaction_id
+
+                WHERE date(t.transaction_date) >=
+                    date('now', 'start of month', '-5 months')
+
+                GROUP BY strftime('%Y-%m', t.transaction_date)
+                ORDER BY month ASC
+            """).fetchall()
+
+            return [dict(row) for row in rows]
+
+        finally:
+            connection.close()
