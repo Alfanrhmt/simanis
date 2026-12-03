@@ -1,7 +1,6 @@
 
 from dataclasses import dataclass, field
 from typing import Optional
-from datetime import datetime
 
 
 @dataclass
@@ -9,11 +8,7 @@ class Transaction:
     transaction_id: Optional[int] = None
     transaction_code: str = ""
     transaction_type: str = "MASUK"
-    transaction_date: str = field(
-        default_factory=lambda: datetime.now().strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
-    )
+    transaction_date: str = ""
     user_id: Optional[int] = None
     notes: str = ""
     total: float = 0.0

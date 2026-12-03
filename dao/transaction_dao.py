@@ -162,3 +162,54 @@ class TransactionDAO:
 
         finally:
             connection.close()
+    def get_stock_movement_history(self):
+        connection = get_connection()
+
+        try:
+            # Total stok saat ini dari seluruh produk
+            current_stock = connection.execute("""
+                SELECT COALESCE(SUM(stock), 0) AS total_stock
+                FROM products
+            """).fetchone()["total_stock"]
+
+            # Jumlah barang masuk dan keluar per tanggal
+            rows = connection.execute("""
+                SELECT
+                    DATE(t.transaction_date) AS transaction_day,
+                    SUM(
+                        CASE
+                            WHEN t.transaction_type = 'MASUK'
+                            THEN td.quantity
+                            ELSE 0
+                        END
+                    ) AS total_masuk,
+                    SUM(
+                        CASE
+                            WHEN t.transaction_type = 'KELUAR'
+                            THEN td.quantity
+                            ELSE 0
+                        END
+                    ) AS total_keluar
+                FROM transactions t
+                JOIN transaction_details td
+                    ON t.transaction_id = td.transaction_id
+                GROUP BY DATE(t.transaction_date)
+                ORDER BY DATE(t.transaction_date) ASC
+            """).fetchall()
+
+            movements = [
+                {
+                    "date": row["transaction_day"],
+                    "masuk": row["total_masuk"] or 0,
+                    "keluar": row["total_keluar"] or 0
+                }
+                for row in rows
+            ]
+
+            return {
+                "current_stock": current_stock,
+                "movements": movements
+            }
+
+        finally:
+            connection.close()

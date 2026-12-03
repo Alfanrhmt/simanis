@@ -1,6 +1,7 @@
 
 from dao import TransactionDAO, ProductDAO, UserDAO
 from models import Transaction
+from datetime import date
 import sqlite3
 
 
@@ -17,7 +18,8 @@ class TransactionService:
         transaction_type,
         user_id,
         details,
-        notes=""
+        notes="",
+        transaction_date=""
     ):
         transaction_code = transaction_code.strip()
 
@@ -26,6 +28,17 @@ class TransactionService:
 
         if transaction_type not in ("MASUK", "KELUAR"):
             raise ValueError("Jenis transaksi tidak valid.")
+
+        # Validasi tanggal transaksi
+        transaction_date = transaction_date.strip()
+
+        if not transaction_date:
+            raise ValueError("Tanggal transaksi wajib dipilih.")
+
+        try:
+            date.fromisoformat(transaction_date)
+        except ValueError:
+            raise ValueError("Format tanggal transaksi tidak valid.")
 
         if self.user_dao.get_all() == []:
             raise ValueError("Belum ada pengguna terdaftar.")
@@ -42,6 +55,7 @@ class TransactionService:
         transaction = Transaction(
             transaction_code=transaction_code,
             transaction_type=transaction_type,
+            transaction_date=transaction_date,
             user_id=user_id,
             notes=notes.strip()
         )
@@ -50,8 +64,14 @@ class TransactionService:
             product_id = item["product_id"]
             quantity = item["quantity"]
 
-            if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
-                raise ValueError("Jumlah barang harus bilangan bulat positif.")
+            if (
+                not isinstance(quantity, int)
+                or isinstance(quantity, bool)
+                or quantity <= 0
+            ):
+                raise ValueError(
+                    "Jumlah barang harus bilangan bulat positif."
+                )
 
             product = self.product_dao.get_by_id(product_id)
 
@@ -60,7 +80,10 @@ class TransactionService:
                     f"Produk ID {product_id} tidak ditemukan."
                 )
 
-            if transaction_type == "KELUAR" and quantity > product.stock:
+            if (
+                transaction_type == "KELUAR"
+                and quantity > product.stock
+            ):
                 raise ValueError(
                     f"Stok {product.name} tidak mencukupi. "
                     f"Stok tersedia: {product.stock}"

@@ -4,9 +4,11 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QFormLayout, QLineEdit,
     QComboBox, QSpinBox, QDoubleSpinBox,
     QTextEdit, QTableWidget, QTableWidgetItem,
-    QMessageBox, QHeaderView, QGroupBox
+    QMessageBox, QHeaderView, QGroupBox,
+    QTabWidget, QDateEdit
 )
 from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QDate
 
 from controllers import TransactionController
 from dao import ProductDAO
@@ -23,20 +25,190 @@ class TransactionPage(QWidget):
         self.products = []
         self.transaction_details = []
 
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #f4f6f9;
+                color: #1e293b;
+                font-family: Segoe UI;
+                font-size: 13px;
+            }
+
+            QLabel {
+                color: #1e293b;
+                background-color: transparent;
+            }
+
+            QLabel#pageTitle {
+                font-size: 25px;
+                font-weight: bold;
+                color: #1e293b;
+            }
+
+            QGroupBox {
+                background-color: white;
+                color: #1e293b;
+                border: 1px solid #cbd5e1;
+                border-radius: 7px;
+                margin-top: 12px;
+                padding: 12px;
+                font-weight: bold;
+            }
+
+            QGroupBox::title {
+                color: #1e293b;
+                subcontrol-origin: margin;
+                left: 12px;
+                padding: 0 5px;
+            }
+
+            QLineEdit, QTextEdit, QComboBox,
+            QSpinBox, QDoubleSpinBox {
+                background-color: white;
+                color: #1e293b;
+                border: 1px solid #cbd5e1;
+                border-radius: 5px;
+                padding: 7px;
+                selection-background-color: #bfdbfe;
+                selection-color: #1e3a8a;
+            }
+
+            QLineEdit::placeholder {
+                color: #94a3b8;
+            }
+
+            QComboBox QAbstractItemView {
+                background-color: white;
+                color: #1e293b;
+                selection-background-color: #bfdbfe;
+                selection-color: #1e3a8a;
+            }
+
+            QTableWidget {
+                background-color: white;
+                color: #1e293b;
+                border: 1px solid #cbd5e1;
+                border-radius: 7px;
+                gridline-color: #e2e8f0;
+                selection-background-color: #bfdbfe;
+                selection-color: #1e3a8a;
+                outline: none;
+            }
+
+            QTableWidget::item {
+                color: #1e293b;
+                padding: 8px;
+                border: none;
+            }
+
+            QTableWidget::item:selected {
+                background-color: #bfdbfe;
+                color: #1e3a8a;
+                font-weight: bold;
+            }
+
+            QHeaderView::section {
+                background-color: #e2e8f0;
+                color: #334155;
+                padding: 10px;
+                border: none;
+                font-weight: bold;
+            }
+
+            QPushButton {
+                background-color: #2563eb;
+                color: white;
+                border: none;
+                border-radius: 5px;
+                padding: 9px 15px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: #1d4ed8;
+            }
+
+            QPushButton:disabled {
+                background-color: #94a3b8;
+                color: #e2e8f0;
+            }
+
+            QMessageBox {
+                background-color: white;
+                color: #1e293b;
+            }
+
+            QMessageBox QLabel {
+                color: #1e293b;
+                background-color: transparent;
+            }
+
+            QMessageBox QPushButton {
+                min-width: 75px;
+            }
+            QTabWidget::pane {
+                background-color: white;
+                border: 1px solid #cbd5e1;
+                border-radius: 7px;
+                top: -1px;
+            }
+
+            QTabBar::tab {
+                background-color: #e2e8f0;
+                color: #334155;
+                padding: 11px 22px;
+                margin-right: 5px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                font-weight: bold;
+            }
+
+            QTabBar::tab:selected {
+                background-color: #2563eb;
+                color: white;
+            }
+
+            QTabBar::tab:hover:!selected {
+                background-color: #bfdbfe;
+                color: #1e3a8a;
+            }
+        """)
+
         self.setup_ui()
         self.load_products()
         self.load_transactions()
-
+    
     def setup_ui(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(25, 25, 25, 25)
+        layout.setSpacing(18)
 
+        # =========================
+        # JUDUL HALAMAN
+        # =========================
         title = QLabel("Manajemen Transaksi")
         title.setObjectName("pageTitle")
         layout.addWidget(title)
 
+        description = QLabel(
+            "Kelola transaksi barang masuk dan barang keluar."
+        )
+        description.setStyleSheet("color: #64748b;")
+        layout.addWidget(description)
+
         # =========================
-        # FORM TRANSAKSI
+        # TAB TRANSAKSI
         # =========================
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+
+        # =================================
+        # TAB 1: INPUT DATA TRANSAKSI
+        # =================================
+        input_tab = QWidget()
+        input_layout = QVBoxLayout(input_tab)
+        input_layout.setContentsMargins(15, 15, 15, 15)
+        input_layout.setSpacing(15)
+
         form_group = QGroupBox("Input Transaksi")
         form_layout = QVBoxLayout(form_group)
 
@@ -47,7 +219,12 @@ class TransactionPage(QWidget):
 
         self.type_input = QComboBox()
         self.type_input.addItems(["MASUK", "KELUAR"])
-
+        self.date_input = QDateEdit()
+        self.date_input.setCalendarPopup(True)
+        self.date_input.setDisplayFormat("dd-MM-yyyy")
+        self.date_input.setMinimumDate(QDate(2000, 1, 1))
+        self.date_input.setDate(QDate(2000, 1, 1))
+        self.date_input.setSpecialValueText("Pilih tanggal")
         self.product_input = QComboBox()
 
         self.quantity_input = QSpinBox()
@@ -61,6 +238,9 @@ class TransactionPage(QWidget):
 
         self.notes_input = QTextEdit()
         self.notes_input.setMaximumHeight(65)
+        self.notes_input.setPlaceholderText(
+            "Masukkan catatan transaksi (opsional)"
+        )
 
         form.addRow("Kode Transaksi:", self.code_input)
         form.addRow("Jenis Transaksi:", self.type_input)
@@ -68,6 +248,7 @@ class TransactionPage(QWidget):
         form.addRow("Jumlah:", self.quantity_input)
         form.addRow("Harga Satuan:", self.price_input)
         form.addRow("Catatan:", self.notes_input)
+        form.addRow("Tanggal Transaksi:", self.date_input)
 
         form_layout.addLayout(form)
 
@@ -84,14 +265,15 @@ class TransactionPage(QWidget):
 
         form_layout.addWidget(add_detail_button)
 
-        # =========================
-        # TABEL DETAIL
-        # =========================
+        # TABEL DETAIL PRODUK
         self.detail_table = QTableWidget()
         self.detail_table.setColumnCount(5)
         self.detail_table.setHorizontalHeaderLabels([
-            "ID Produk", "Nama Produk", "Jumlah",
-            "Harga Satuan", "Subtotal"
+            "ID Produk",
+            "Nama Produk",
+            "Jumlah",
+            "Harga Satuan",
+            "Subtotal"
         ])
 
         self.detail_table.horizontalHeader().setSectionResizeMode(
@@ -104,12 +286,16 @@ class TransactionPage(QWidget):
 
         form_layout.addWidget(self.detail_table)
 
+        # TOTAL TRANSAKSI
         self.total_label = QLabel("Total: Rp 0")
         self.total_label.setStyleSheet(
-            "font-size: 16px; font-weight: bold;"
+            "font-size: 16px; font-weight: bold; color: #1e293b;"
         )
 
         form_layout.addWidget(self.total_label)
+
+        # TOMBOL TRANSAKSI
+        button_layout = QHBoxLayout()
 
         remove_button = QPushButton("Hapus Produk Terpilih")
         remove_button.clicked.connect(self.remove_detail)
@@ -117,29 +303,44 @@ class TransactionPage(QWidget):
         save_button = QPushButton("Simpan Transaksi")
         save_button.clicked.connect(self.save_transaction)
 
-        button_layout = QHBoxLayout()
         button_layout.addWidget(remove_button)
+        button_layout.addStretch()
         button_layout.addWidget(save_button)
 
         form_layout.addLayout(button_layout)
 
-        layout.addWidget(form_group)
+        input_layout.addWidget(form_group)
 
-        # =========================
-        # RIWAYAT TRANSAKSI
-        # =========================
+        # =================================
+        # TAB 2: RIWAYAT TRANSAKSI
+        # =================================
+        history_tab = QWidget()
+        history_layout = QVBoxLayout(history_tab)
+        history_layout.setContentsMargins(15, 15, 15, 15)
+        history_layout.setSpacing(15)
+
         history_title = QLabel("Riwayat Transaksi")
         history_title.setStyleSheet(
-            "font-size: 18px; font-weight: bold;"
+            "font-size: 18px; font-weight: bold; color: #1e293b;"
         )
 
-        layout.addWidget(history_title)
+        history_description = QLabel(
+            "Daftar seluruh aktivitas transaksi barang masuk dan keluar."
+        )
+        history_description.setStyleSheet("color: #64748b;")
+
+        history_layout.addWidget(history_title)
+        history_layout.addWidget(history_description)
 
         self.history_table = QTableWidget()
         self.history_table.setColumnCount(6)
         self.history_table.setHorizontalHeaderLabels([
-            "ID", "Kode Transaksi", "Jenis",
-            "Tanggal", "Pengguna", "Total"
+            "ID",
+            "Kode Transaksi",
+            "Jenis",
+            "Tanggal",
+            "Pengguna",
+            "Total"
         ])
 
         self.history_table.horizontalHeader().setSectionResizeMode(
@@ -154,12 +355,31 @@ class TransactionPage(QWidget):
             QTableWidget.SelectionBehavior.SelectRows
         )
 
-        layout.addWidget(self.history_table)
+        self.history_table.setSelectionMode(
+            QTableWidget.SelectionMode.SingleSelection
+        )
+
+        self.history_table.verticalHeader().setVisible(False)
+
+        history_layout.addWidget(self.history_table)
 
         detail_button = QPushButton("Lihat Detail Transaksi")
-        detail_button.clicked.connect(self.show_transaction_details)
+        detail_button.clicked.connect(
+            self.show_transaction_details
+        )
 
-        layout.addWidget(detail_button)
+        history_layout.addWidget(
+            detail_button,
+            alignment=Qt.AlignmentFlag.AlignRight
+        )
+
+        # =========================
+        # MASUKKAN KEDUA TAB
+        # =========================
+        self.tabs.addTab(input_tab, "Input Data Transaksi")
+        self.tabs.addTab(history_tab, "Riwayat Transaksi")
+
+        layout.addWidget(self.tabs)
 
     # =========================
     # DATA PRODUK
@@ -332,35 +552,50 @@ class TransactionPage(QWidget):
     def save_transaction(self):
         if not self.transaction_details:
             QMessageBox.warning(
-                self, "Peringatan",
-                "Tambahkan minimal satu produk."
+                self,
+                "Peringatan",
+                "Tambahkan produk terlebih dahulu."
             )
             return
+
+        # Pastikan tanggal sudah dipilih
+        if self.date_input.date() == QDate(2000, 1, 1):
+            QMessageBox.warning(
+                self,
+                "Peringatan",
+                "Silakan pilih tanggal transaksi terlebih dahulu."
+            )
+            return
+
+        # Konversi tanggal ke format SQLite
+        transaction_date = self.date_input.date().toString(
+            "yyyy-MM-dd"
+        )
 
         result = self.controller.create_transaction(
             self.code_input.text(),
             self.type_input.currentText(),
             self.user.user_id,
             self.transaction_details,
-            self.notes_input.toPlainText()
+            self.notes_input.toPlainText(),
+            transaction_date
         )
 
         if result["success"]:
             QMessageBox.information(
-                self, "Berhasil",
+                self,
+                "Berhasil",
                 result["message"]
             )
 
             self.reset_form()
-            self.load_products()
             self.load_transactions()
-
         else:
             QMessageBox.warning(
-                self, "Gagal",
+                self,
+                "Gagal",
                 result["message"]
             )
-
     def reset_form(self):
         self.code_input.clear()
         self.notes_input.clear()
