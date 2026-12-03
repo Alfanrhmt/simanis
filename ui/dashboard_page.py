@@ -1,9 +1,8 @@
-
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout,
     QHBoxLayout, QFrame, QPushButton,
     QMessageBox, QGridLayout, QStackedWidget,
-    QScrollArea
+    QScrollArea, QToolTip
 )
 
 from PySide6.QtCore import Qt, QPointF, QRectF
@@ -15,17 +14,35 @@ from PySide6.QtGui import (
 from controllers import DashboardController
 
 
+
 class StockMovementChart(QWidget):
+
+    COLORS = [
+        QColor("#2563eb"),
+        QColor("#16a34a"),
+        QColor("#dc2626"),
+        QColor("#9333ea"),
+        QColor("#ea580c"),
+        QColor("#0891b2"),
+        QColor("#c026d3"),
+        QColor("#65a30d"),
+        QColor("#d97706"),
+        QColor("#475569")
+    ]
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self.data = []
-        self.setMinimumHeight(300)
-        self.setMaximumHeight(400)
+        self.data = {}
+        self.chart_points = []
+
+        self.setMinimumHeight(350)
+        self.setMaximumHeight(500)
+        self.setMouseTracking(True)
 
     def set_data(self, data):
-        self.data = data
+        self.data = data if data else {}
+        self.chart_points = []
         self.update()
 
     def paintEvent(self, event):
@@ -34,12 +51,15 @@ class StockMovementChart(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(self.rect(), QColor("#ffffff"))
 
-        if not self.data:
+        products = self.data.get("products", [])
+        dates = self.data.get("dates", [])
+
+        if not products or not dates:
             painter.setPen(QColor("#64748b"))
             painter.drawText(
                 self.rect(),
                 Qt.AlignCenter,
-                "Belum ada riwayat transaksi."
+                "Belum ada riwayat transaksi stok."
             )
             return
 
@@ -49,18 +69,22 @@ class StockMovementChart(QWidget):
         left = 75
         right = width - 30
         top = 45
-        bottom = height - 65
+        bottom = height - 105
 
         chart_width = right - left
         chart_height = bottom - top
 
-        values = [item["stock"] for item in self.data]
+        all_values = [
+            point["stock"]
+            for product in products
+            for point in product["points"]
+        ]
 
-        minimum = min(values)
-        maximum = max(values)
+        minimum = min(all_values)
+        maximum = max(all_values)
 
         padding = (
-            (maximum - minimum) * 0.15
+            (maximum - minimum) * 0.12
             if maximum != minimum
             else max(1, abs(maximum) * 0.1)
         )
@@ -68,11 +92,12 @@ class StockMovementChart(QWidget):
         minimum -= padding
         maximum += padding
 
+        # Judul sumbu Y
         painter.setPen(QColor("#475569"))
         painter.setFont(QFont("Segoe UI", 9))
-        painter.drawText(10, 22, "Total Stok (unit)")
+        painter.drawText(10, 22, "Stok Produk (unit)")
 
-        # Garis dan angka sumbu Y
+        # Garis horizontal dan angka sumbu Y
         for i in range(6):
 
             value = maximum - (
@@ -81,83 +106,97 @@ class StockMovementChart(QWidget):
 
             y = top + chart_height * i / 5
 
-            painter.setPen(QPen(QColor("#e2e8f0"), 1))
+            painter.setPen(
+                QPen(QColor("#e2e8f0"), 1)
+            )
+
             painter.drawLine(
                 int(left), int(y),
                 int(right), int(y)
             )
 
             painter.setPen(QColor("#64748b"))
+
             painter.drawText(
                 QRectF(5, y - 10, 60, 20),
                 Qt.AlignRight | Qt.AlignVCenter,
                 str(round(value))
             )
 
-        # Posisi titik grafik
-        points = []
-        count = len(self.data)
+        # Gambar garis untuk setiap produk
+        self.chart_points = []
 
-        for index, item in enumerate(self.data):
+        for product_index, product in enumerate(products):
 
-            x = (
-                left + chart_width / 2
-                if count == 1
-                else left + chart_width * index / (count - 1)
-            )
+            product_data = product["points"]
 
-            y = bottom - (
-                (item["stock"] - minimum)
-                / (maximum - minimum)
-                * chart_height
-            )
+            color = self.COLORS[
+                product_index % len(self.COLORS)
+            ]
 
-            points.append(QPointF(x, y))
+            points = []
 
-        # Garis grafik
-        if len(points) > 1:
+            for index, item in enumerate(product_data):
 
-            path = QPainterPath()
-            path.moveTo(points[0])
-
-            for point in points[1:]:
-                path.lineTo(point)
-
-            painter.setPen(
-                QPen(
-                    QColor("#2563eb"),
-                    3,
-                    Qt.SolidLine,
-                    Qt.RoundCap,
-                    Qt.RoundJoin
+                x = (
+                    left + chart_width / 2
+                    if len(dates) == 1
+                    else left + chart_width * index / (len(dates) - 1)
                 )
-            )
 
-            painter.drawPath(path)
+                y = bottom - (
+                    (item["stock"] - minimum)
+                    / (maximum - minimum)
+                    * chart_height
+                )
 
-        # Titik dan nilai stok
-        for index, point in enumerate(points):
+                points.append({
+                    "position": QPointF(x, y),
+                    "date": item["date"],
+                    "stock": item["stock"]
+                })
 
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#2563eb"))
-            painter.drawEllipse(point, 5, 5)
+            # Gambar garis produk
+            if len(points) > 1:
 
-            painter.setPen(QColor("#1e293b"))
-            painter.setFont(QFont("Segoe UI", 8))
+                path = QPainterPath()
+                path.moveTo(points[0]["position"])
 
-            painter.drawText(
-                QRectF(
-                    point.x() - 25,
-                    point.y() - 25,
-                    50,
-                    18
-                ),
-                Qt.AlignCenter,
-                str(self.data[index]["stock"])
-            )
+                for point in points[1:]:
+                    path.lineTo(point["position"])
 
-        # Label tanggal
-        label_count = min(count, 6)
+                painter.setPen(
+                    QPen(
+                        color,
+                        2.5,
+                        Qt.SolidLine,
+                        Qt.RoundCap,
+                        Qt.RoundJoin
+                    )
+                )
+                painter.setBrush(Qt.NoBrush)
+                painter.drawPath(path)
+
+            # Gambar titik pada garis
+            for point in points:
+
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(color)
+
+                painter.drawEllipse(
+                    point["position"],
+                    3.5,
+                    3.5
+                )
+
+            self.chart_points.append({
+                "name": product["name"],
+                "color": color,
+                "points": points
+            })
+
+        # Label tanggal pada sumbu X
+        label_count = min(len(dates), 7)
 
         painter.setPen(QColor("#64748b"))
         painter.setFont(QFont("Segoe UI", 8))
@@ -166,11 +205,18 @@ class StockMovementChart(QWidget):
 
             index = (
                 0 if label_count == 1
-                else round(i * (count - 1) / (label_count - 1))
+                else round(
+                    i * (len(dates) - 1) / (label_count - 1)
+                )
             )
 
-            x = points[index].x()
-            transaction_date = self.data[index]["date"]
+            x = (
+                left + chart_width / 2
+                if len(dates) == 1
+                else left + chart_width * index / (len(dates) - 1)
+            )
+
+            transaction_date = dates[index]
 
             try:
                 parts = transaction_date.split("-")
@@ -179,17 +225,142 @@ class StockMovementChart(QWidget):
                 date_label = transaction_date
 
             painter.drawText(
-                QRectF(x - 35, bottom + 12, 70, 25),
+                QRectF(x - 35, bottom + 10, 70, 20),
                 Qt.AlignCenter,
                 date_label
             )
 
+        # Legenda nama produk
+        legend_y = height - 55
+        legend_x = 25
+        column_width = max(150, (width - 50) // 3)
+
+        painter.setFont(QFont("Segoe UI", 8))
+
+        for index, product in enumerate(self.chart_points):
+
+            row = index // 3
+            column = index % 3
+
+            x = legend_x + column * column_width
+            y = legend_y + row * 23
+
+            painter.setPen(
+                QPen(product["color"], 3)
+            )
+
+            painter.drawLine(
+                x, y + 6,
+                x + 20, y + 6
+            )
+
+            painter.setPen(QColor("#475569"))
+
+            painter.drawText(
+                QRectF(x + 27, y - 3, column_width - 30, 18),
+                Qt.AlignLeft | Qt.AlignVCenter,
+                painter.fontMetrics().elidedText(
+                    product["name"],
+                    Qt.ElideRight,
+                    column_width - 35
+                )
+            )
+
         painter.setPen(QColor("#475569"))
         painter.drawText(
-            QRectF(left, height - 25, chart_width, 20),
+            QRectF(left, height - 20, chart_width, 18),
             Qt.AlignCenter,
             "Tanggal Transaksi"
         )
+
+    def mouseMoveEvent(self, event):
+
+        mouse_x = event.position().x()
+        mouse_y = event.position().y()
+
+        nearest_distance = float("inf")
+        nearest_info = None
+
+        # Periksa jarak kursor terhadap setiap garis produk
+        for product in self.chart_points:
+
+            points = product["points"]
+
+            if len(points) == 1:
+                segments = [
+                    (points[0], points[0])
+                ]
+            else:
+                segments = zip(
+                    points[:-1],
+                    points[1:]
+                )
+
+            for start, end in segments:
+
+                p1 = start["position"]
+                p2 = end["position"]
+
+                dx = p2.x() - p1.x()
+                dy = p2.y() - p1.y()
+
+                length_squared = dx * dx + dy * dy
+
+                if length_squared == 0:
+                    ratio = 0
+                else:
+                    ratio = (
+                        (mouse_x - p1.x()) * dx
+                        + (mouse_y - p1.y()) * dy
+                    ) / length_squared
+
+                    ratio = max(0, min(1, ratio))
+
+                closest_x = p1.x() + ratio * dx
+                closest_y = p1.y() + ratio * dy
+
+                distance = (
+                    (mouse_x - closest_x) ** 2
+                    + (mouse_y - closest_y) ** 2
+                ) ** 0.5
+
+                if distance < nearest_distance:
+                    nearest_distance = distance
+
+                    # Gunakan titik terdekat untuk informasi tooltip
+                    selected = (
+                        start if ratio < 0.5 else end
+                    )
+
+                    nearest_info = {
+                        "name": product["name"],
+                        "date": selected["date"],
+                        "stock": selected["stock"]
+                    }
+
+        # Tampilkan tooltip jika kursor dekat dengan garis
+        if nearest_info and nearest_distance <= 9:
+
+            tooltip = (
+                f"Produk: {nearest_info['name']}\n"
+                f"Tanggal: {nearest_info['date']}\n"
+                f"Stok: {nearest_info['stock']} unit"
+            )
+
+            QToolTip.showText(
+                event.globalPosition().toPoint(),
+                tooltip,
+                self
+            )
+
+        else:
+            QToolTip.hideText()
+
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        QToolTip.hideText()
+        super().leaveEvent(event)
 
 
 class MonthlyTransactionChart(QWidget):
@@ -552,7 +723,7 @@ class DashboardPage(QWidget):
         chart_header = QHBoxLayout()
 
         self.chart_title = QLabel(
-            "Grafik Pergerakan Total Stok"
+        "Grafik Pergerakan Stok per Produk"
         )
 
         self.chart_title.setObjectName("chartTitle")
@@ -561,7 +732,7 @@ class DashboardPage(QWidget):
         chart_header.addStretch()
 
         # Tombol pergantian grafik
-        self.stock_button = QPushButton("Total Stok")
+        self.stock_button = QPushButton("Stok per Produk")
         self.stock_button.setObjectName("chartSwitch")
         self.stock_button.setCheckable(True)
         self.stock_button.setChecked(True)
@@ -610,6 +781,7 @@ class DashboardPage(QWidget):
 
         main_layout.addWidget(scroll_area)
 
+
     def change_chart(self, index):
 
         self.chart_stack.setCurrentIndex(index)
@@ -620,11 +792,11 @@ class DashboardPage(QWidget):
         if index == 0:
 
             self.chart_title.setText(
-                "Grafik Pergerakan Total Stok"
+                "Grafik Pergerakan Stok per Produk"
             )
 
             self.chart_subtitle.setText(
-                "Perubahan stok berdasarkan tanggal transaksi"
+                "Setiap garis mewakili satu produk. Arahkan kursor ke garis untuk melihat detail stok."
             )
 
         else:

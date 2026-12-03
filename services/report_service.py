@@ -141,19 +141,25 @@ class ReportService:
         finally:
             connection.close()
 
+    
     def get_stock_movement_history(self):
         connection = get_connection()
 
         try:
-            # Mengambil total stok saat ini
-            current_stock = connection.execute("""
-                SELECT COALESCE(SUM(stock), 0)
+            # Ambil seluruh produk dan stok saat ini
+            products = connection.execute("""
+                SELECT
+                    product_id,
+                    name,
+                    stock
                 FROM products
-            """).fetchone()[0]
+                ORDER BY name ASC
+            """).fetchall()
 
-            # Mengambil jumlah barang masuk dan keluar per tanggal
+            # Ambil pergerakan stok setiap produk berdasarkan tanggal
             rows = connection.execute("""
                 SELECT
+                    td.product_id,
                     DATE(t.transaction_date) AS transaction_day,
 
                     SUM(
@@ -176,63 +182,108 @@ class ReportService:
                 JOIN transaction_details td
                     ON t.transaction_id = td.transaction_id
 
-                GROUP BY DATE(t.transaction_date)
-                ORDER BY DATE(t.transaction_date) ASC
+                GROUP BY
+                    td.product_id,
+                    DATE(t.transaction_date)
+
+                ORDER BY transaction_day ASC
             """).fetchall()
 
-            movements = []
+            if not rows:
+                return []
 
-            total_masuk = sum(
-                row["total_masuk"] or 0 for row in rows
-            )
+            # Kumpulan seluruh tanggal transaksi
+            dates = sorted(set(
+                row["transaction_day"]
+                for row in rows
+            ))
 
-            total_keluar = sum(
-                row["total_keluar"] or 0 for row in rows
-            )
+            # Tambahkan satu tanggal sebelum transaksi pertama
+            first_date = date.fromisoformat(dates[0])
+            previous_date = (
+                first_date - timedelta(days=1)
+            ).isoformat()
 
-            # Menghitung stok sebelum transaksi pertama
-            opening_stock = (
-                current_stock - total_masuk + total_keluar
-            )
+            all_dates = [previous_date] + dates
 
-            if rows:
-                first_date = date.fromisoformat(
-                    rows[0]["transaction_day"]
-                )
+            # Kelompokkan transaksi berdasarkan produk dan tanggal
+            movements = {}
 
-                previous_date = (
-                    first_date - timedelta(days=1)
-                )
-
-                movements.append({
-                    "date": previous_date.isoformat(),
-                    "stock": opening_stock,
-                    "masuk": 0,
-                    "keluar": 0
-                })
-
-            running_stock = opening_stock
-
-            # Menghitung perubahan stok setiap tanggal
             for row in rows:
-                masuk = row["total_masuk"] or 0
-                keluar = row["total_keluar"] or 0
+                product_id = row["product_id"]
+                transaction_day = row["transaction_day"]
 
-                running_stock += masuk
-                running_stock -= keluar
+                if product_id not in movements:
+                    movements[product_id] = {}
 
-                movements.append({
-                    "date": row["transaction_day"],
-                    "stock": running_stock,
-                    "masuk": masuk,
-                    "keluar": keluar
+                movements[product_id][transaction_day] = {
+                    "masuk": row["total_masuk"] or 0,
+                    "keluar": row["total_keluar"] or 0
+                }
+
+            result = []
+
+            for product in products:
+                product_id = product["product_id"]
+                current_stock = product["stock"]
+
+                product_movements = movements.get(
+                    product_id, {}
+                )
+
+                # Hitung stok awal sebelum transaksi pertama
+                total_masuk = sum(
+                    item["masuk"]
+                    for item in product_movements.values()
+                )
+
+                total_keluar = sum(
+                    item["keluar"]
+                    for item in product_movements.values()
+                )
+
+                opening_stock = (
+                    current_stock - total_masuk + total_keluar
+                )
+
+                running_stock = opening_stock
+                points = []
+
+                # Titik stok sebelum transaksi pertama
+                points.append({
+                    "date": previous_date,
+                    "stock": running_stock
                 })
 
-            return movements
+                # Hitung stok pada setiap tanggal
+                for transaction_day in dates:
+                    movement = product_movements.get(
+                        transaction_day,
+                        {"masuk": 0, "keluar": 0}
+                    )
+
+                    running_stock += movement["masuk"]
+                    running_stock -= movement["keluar"]
+
+                    points.append({
+                        "date": transaction_day,
+                        "stock": running_stock
+                    })
+
+                result.append({
+                    "product_id": product_id,
+                    "name": product["name"],
+                    "points": points
+                })
+
+            return {
+                "dates": all_dates,
+                "products": result
+            }
 
         finally:
             connection.close()
-    
+
     def get_monthly_transaction_report(self):
         connection = get_connection()
 

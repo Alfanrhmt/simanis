@@ -87,9 +87,6 @@ class ProductForm(QDialog):
         self.selling_price_input.setMaximum(999999999999)
         self.selling_price_input.setDecimals(2)
 
-        self.stock_input = QSpinBox()
-        self.stock_input.setMaximum(999999999)
-
         self.min_stock_input = QSpinBox()
         self.min_stock_input.setMaximum(999999999)
 
@@ -112,7 +109,6 @@ class ProductForm(QDialog):
         form.addRow("SKU:", self.sku_input)
         form.addRow("Harga Beli:", self.purchase_price_input)
         form.addRow("Harga Jual:", self.selling_price_input)
-        form.addRow("Stok:", self.stock_input)
         form.addRow("Stok Minimum:", self.min_stock_input)
         form.addRow("Kategori:", self.category_input)
         form.addRow("Supplier:", self.supplier_input)
@@ -140,7 +136,6 @@ class ProductForm(QDialog):
                 product.selling_price
             )
 
-            self.stock_input.setValue(product.stock)
             self.min_stock_input.setValue(product.min_stock)
 
             self.category_input.setCurrentIndex(
@@ -183,16 +178,17 @@ class ProductForm(QDialog):
         self.accept()
 
     def get_data(self):
-        return {
+        data = {
             "name": self.name_input.text().strip(),
             "sku": self.sku_input.text().strip(),
             "purchase_price": self.purchase_price_input.value(),
             "selling_price": self.selling_price_input.value(),
-            "stock": self.stock_input.value(),
             "min_stock": self.min_stock_input.value(),
             "category_id": self.category_input.currentData(),
             "supplier_id": self.supplier_input.currentData()
         }
+
+        return data
 
 
 class ProductPage(QWidget):
@@ -526,7 +522,7 @@ class ProductPage(QWidget):
             data["sku"],
             data["purchase_price"],
             data["selling_price"],
-            data["stock"],
+            0,
             data["min_stock"],
             data["category_id"],
             data["supplier_id"]

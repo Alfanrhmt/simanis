@@ -73,3 +73,21 @@ class TransactionController:
                 "message": str(error),
                 "data": None
             }
+
+
+    def delete_transaction(self, transaction_id):
+        try:
+            self.service.delete_transaction(transaction_id)
+
+            return {
+                "success": True,
+                "message": "Transaksi berhasil dihapus dan stok telah diperbarui.",
+                "data": True
+            }
+
+        except Exception as error:
+            return {
+                "success": False,
+                "message": str(error),
+                "data": None
+            }

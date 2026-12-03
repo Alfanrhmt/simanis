@@ -128,3 +128,21 @@ class TransactionService:
 
     def get_transactions_by_type(self, transaction_type):
         return self.dao.get_by_type(transaction_type)
+
+    def delete_transaction(self, transaction_id):
+        if not transaction_id:
+            raise ValueError("ID transaksi tidak valid.")
+
+        try:
+            result = self.dao.delete(transaction_id)
+
+            if result:
+                return True
+
+            raise ValueError("Transaksi gagal dihapus.")
+
+        except sqlite3.IntegrityError as error:
+            raise ValueError(
+                "Transaksi tidak dapat dihapus karena masih "
+                "memiliki keterkaitan dengan data lain."
+            ) from error
