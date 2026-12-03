@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
 from ui.dashboard_page import DashboardPage
 from ui.category_page import CategoryPage
 from ui.supplier_page import SupplierPage
+from ui.product_page import ProductPage
+from ui.transaction_page import TransactionPage
 
 class MainWindow(QMainWindow):
     def __init__(self, user):
@@ -79,15 +81,39 @@ class MainWindow(QMainWindow):
         # MENU NAVIGASI
         # =========================
         dashboard_button = QPushButton("Dashboard")
+        product_button = QPushButton("Produk")
         category_button = QPushButton("Kategori")
         supplier_button = QPushButton("Supplier")
+        transaction_button = QPushButton("Transaksi")
         
         sidebar_layout.addWidget(dashboard_button)
+        sidebar_layout.addWidget(product_button)
         sidebar_layout.addWidget(category_button)
         sidebar_layout.addWidget(supplier_button)
+        sidebar_layout.addWidget(transaction_button)
         sidebar_layout.addStretch()
 
-        logout_button = QPushButton("Logout")
+        logout_button = QPushButton("Keluar")
+        logout_button.setStyleSheet("""
+            QPushButton {
+                background-color: #dc2626;
+                color: white;
+                text-align: left;
+                padding: 12px;
+                border: none;
+                border-radius: 5px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: #b91c1c;
+            }
+
+            QPushButton:pressed {
+                background-color: #991b1b;
+            }
+        """)
+
         sidebar_layout.addWidget(logout_button)
 
         # =========================
@@ -129,24 +155,36 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
 
         self.dashboard_page = DashboardPage()
+        self.product_page = ProductPage()
         self.category_page = CategoryPage()
         self.supplier_page = SupplierPage()
+        self.transaction_page = TransactionPage(self.user)
 
         self.pages.addWidget(self.dashboard_page)
+        self.pages.addWidget(self.product_page)
         self.pages.addWidget(self.category_page)
         self.pages.addWidget(self.supplier_page)
+        self.pages.addWidget(self.transaction_page)
 
         # Navigasi halaman
         dashboard_button.clicked.connect(
             lambda: self.pages.setCurrentIndex(0)
         )
 
-        category_button.clicked.connect(
+        product_button.clicked.connect(
             lambda: self.pages.setCurrentIndex(1)
-        )   
+        )
+
+        category_button.clicked.connect(
+            lambda: self.pages.setCurrentIndex(2)
+        )
 
         supplier_button.clicked.connect(
            lambda: self.pages.setCurrentWidget(self.supplier_page)
+        )
+        
+        transaction_button.clicked.connect(
+            self.show_transaction_page
         )
 
         logout_button.clicked.connect(self.logout)
@@ -157,10 +195,16 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(sidebar)
         main_layout.addWidget(content)
 
+    def show_transaction_page(self):
+            self.transaction_page.load_products()
+            self.transaction_page.load_transactions()
+    
+            self.pages.setCurrentWidget(self.transaction_page)
+
     def logout(self):
         answer = QMessageBox.question(
             self,
-            "Konfirmasi Logout",
+            "Konfirmasi Keluar",
             "Apakah Anda yakin ingin keluar?",
             QMessageBox.StandardButton.Yes |
             QMessageBox.StandardButton.No

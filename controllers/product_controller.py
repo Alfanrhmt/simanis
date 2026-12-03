@@ -32,11 +32,29 @@ class ProductController:
 
     def update_product(self, product_id, **kwargs):
         try:
-            self.service.update_product(product_id, **kwargs)
-            return {"success": True, "message": "Produk berhasil diperbarui.", "data": None}
-        except Exception as error:
-            return {"success": False, "message": str(error), "data": None}
+            product = self.service.get_product(product_id)
 
+            for field, value in kwargs.items():
+                if not hasattr(product, field):
+                    raise ValueError(f"Field tidak dikenal: {field}")
+
+                setattr(product, field, value)
+
+            updated = self.service.update_product(product)
+
+            return {
+                "success": True,
+                "message": "Produk berhasil diperbarui.",
+                "data": updated
+            }
+
+        except Exception as error:
+            return {
+                "success": False,
+                "message": str(error),
+                "data": None
+            }
+        
     def delete_product(self, product_id):
         try:
             self.service.delete_product(product_id)
