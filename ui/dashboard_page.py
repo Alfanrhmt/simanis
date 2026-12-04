@@ -363,17 +363,22 @@ class StockMovementChart(QWidget):
         super().leaveEvent(event)
 
 
+
 class MonthlyTransactionChart(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
         self.data = []
+        self.bar_regions = []
+
         self.setMinimumHeight(300)
         self.setMaximumHeight(400)
+        self.setMouseTracking(True)
 
     def set_data(self, data):
-        self.data = data
+        self.data = data if data else []
+        self.bar_regions = []
         self.update()
 
     def paintEvent(self, event):
@@ -381,6 +386,8 @@ class MonthlyTransactionChart(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(self.rect(), QColor("#ffffff"))
+
+        self.bar_regions = []
 
         if not self.data:
             painter.setPen(QColor("#64748b"))
@@ -449,34 +456,48 @@ class MonthlyTransactionChart(QWidget):
             masuk_x = center_x - bar_width - 2
             masuk_y = bottom - masuk_height
 
+            masuk_rect = QRectF(
+                masuk_x,
+                masuk_y,
+                bar_width,
+                masuk_height
+            )
+
             painter.setPen(Qt.NoPen)
             painter.setBrush(QColor("#16a34a"))
+            painter.drawRoundedRect(masuk_rect, 3, 3)
 
-            painter.drawRoundedRect(
-                QRectF(
-                    masuk_x,
-                    masuk_y,
-                    bar_width,
-                    masuk_height
-                ),
-                3, 3
-            )
+            # Simpan area batang barang masuk
+            self.bar_regions.append({
+                "rect": masuk_rect,
+                "month": item["month"],
+                "type": "Barang Masuk",
+                "total_masuk": item["total_masuk"],
+                "total_keluar": item["total_keluar"]
+            })
 
             # Grafik barang keluar
             keluar_x = center_x + 2
             keluar_y = bottom - keluar_height
 
-            painter.setBrush(QColor("#dc2626"))
-
-            painter.drawRoundedRect(
-                QRectF(
-                    keluar_x,
-                    keluar_y,
-                    bar_width,
-                    keluar_height
-                ),
-                3, 3
+            keluar_rect = QRectF(
+                keluar_x,
+                keluar_y,
+                bar_width,
+                keluar_height
             )
+
+            painter.setBrush(QColor("#dc2626"))
+            painter.drawRoundedRect(keluar_rect, 3, 3)
+
+            # Simpan area batang barang keluar
+            self.bar_regions.append({
+                "rect": keluar_rect,
+                "month": item["month"],
+                "type": "Barang Keluar",
+                "total_masuk": item["total_masuk"],
+                "total_keluar": item["total_keluar"]
+            })
 
             # Label bulan
             painter.setPen(QColor("#64748b"))
@@ -511,6 +532,42 @@ class MonthlyTransactionChart(QWidget):
             328, legend_y + 11, "Barang Keluar"
         )
 
+    def mouseMoveEvent(self, event):
+
+        mouse_position = event.position()
+
+        selected_bar = None
+
+        # Periksa apakah kursor berada di atas batang grafik
+        for bar in self.bar_regions:
+
+            if bar["rect"].contains(mouse_position):
+                selected_bar = bar
+                break
+
+        if selected_bar:
+
+            tooltip = (
+                f"Bulan: {selected_bar['month']}\n"
+                f"{selected_bar['type']}\n"
+                f"Barang Masuk: {selected_bar['total_masuk']} unit\n"
+                f"Barang Keluar: {selected_bar['total_keluar']} unit"
+            )
+
+            QToolTip.showText(
+                event.globalPosition().toPoint(),
+                tooltip,
+                self
+            )
+
+        else:
+            QToolTip.hideText()
+
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        QToolTip.hideText()
+        super().leaveEvent(event)
 
 class DashboardPage(QWidget):
 
@@ -695,15 +752,15 @@ class DashboardPage(QWidget):
         stats_layout.setSpacing(15)
 
         product_card, self.total_products_label = (
-            self.create_stat_card("Total Produk", "#2563eb")
+            self.create_stat_card("📦   Total Produk", "#2563eb")
         )
 
         supplier_card, self.total_suppliers_label = (
-            self.create_stat_card("Total Supplier", "#16a34a")
+            self.create_stat_card("🚚   Total Supplier", "#16a34a")
         )
 
         low_stock_card, self.low_stock_label = (
-            self.create_stat_card("Stok Menipis", "#dc2626")
+            self.create_stat_card("⚠️   Stok Menipis", "#dc2626")
         )
 
         stats_layout.addWidget(product_card, 0, 0)

@@ -80,11 +80,11 @@ class MainWindow(QMainWindow):
         # =========================
         # MENU NAVIGASI
         # =========================
-        dashboard_button = QPushButton("Dashboard")
-        product_button = QPushButton("Produk")
-        category_button = QPushButton("Kategori")
-        supplier_button = QPushButton("Supplier")
-        transaction_button = QPushButton("Transaksi")
+        dashboard_button = QPushButton("📊  Dashboard")
+        product_button = QPushButton("📦  Produk")
+        category_button = QPushButton("🏷️  Kategori")
+        supplier_button = QPushButton("🚚  Supplier")
+        transaction_button = QPushButton("🧾  Transaksi")
         
         sidebar_layout.addWidget(dashboard_button)
         sidebar_layout.addWidget(product_button)
