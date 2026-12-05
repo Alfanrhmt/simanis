@@ -1,9 +1,12 @@
 
+from typing import Optional
+
+from dao.base_dao import BaseDAO
 from database.connection import get_connection
 from models import Product
 
 
-class ProductDAO:
+class ProductDAO(BaseDAO[Product]):
 
     def add(self, product):
         connection = get_connection()
@@ -34,7 +37,7 @@ class ProductDAO:
         finally:
             connection.close()
 
-    def get_all(self):
+    def get_all(self) -> list[Product]:
         connection = get_connection()
 
         try:
@@ -43,12 +46,12 @@ class ProductDAO:
                 ORDER BY name
             """).fetchall()
 
-            return [self._to_object(row) for row in rows]
+            return self._to_list(rows)
 
         finally:
             connection.close()
 
-    def _to_object(self, row):
+    def _to_object(self, row) -> Product:
         return Product(
             product_id=row["product_id"],
             name=row["name"],
@@ -61,7 +64,7 @@ class ProductDAO:
             supplier_id=row["supplier_id"]
         )
 
-    def get_by_id(self, product_id):
+    def get_by_id(self, product_id: int) -> Optional[Product]:
         connection = get_connection()
 
         try:
@@ -70,7 +73,7 @@ class ProductDAO:
                 WHERE product_id = ?
             """, (product_id,)).fetchone()
 
-            return self._to_object(row) if row else None
+            return self._to_optional(row)
 
         finally:
             connection.close()
@@ -123,7 +126,7 @@ class ProductDAO:
         finally:
             connection.close()
 
-    def search(self, keyword):
+    def search(self, keyword: str) -> list[Product]:
         connection = get_connection()
 
         try:
@@ -136,12 +139,12 @@ class ProductDAO:
                 f"%{keyword}%"
             )).fetchall()
 
-            return [self._to_object(row) for row in rows]
+            return self._to_list(rows)
 
         finally:
             connection.close()
 
-    def get_low_stock(self):
+    def get_low_stock(self) -> list[Product]:
         connection = get_connection()
 
         try:
@@ -151,7 +154,7 @@ class ProductDAO:
                 ORDER BY stock ASC
             """).fetchall()
 
-            return [self._to_object(row) for row in rows]
+            return self._to_list(rows)
 
         finally:
             connection.close()

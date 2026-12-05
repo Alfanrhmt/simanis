@@ -1,9 +1,21 @@
 
+from typing import Optional
+
+from dao.base_dao import BaseDAO
 from database.connection import get_connection
 from models import Supplier
 
 
-class SupplierDAO:
+class SupplierDAO(BaseDAO[Supplier]):
+
+    def _to_object(self, row) -> Supplier:
+        return Supplier(
+            supplier_id=row["supplier_id"],
+            name=row["name"],
+            phone=row["phone"] or "",
+            email=row["email"] or "",
+            address=row["address"] or ""
+        )
 
     def add(self, supplier):
         connection = get_connection()
@@ -28,7 +40,7 @@ class SupplierDAO:
         finally:
             connection.close()
 
-    def get_all(self):
+    def get_all(self) -> list[Supplier]:
         connection = get_connection()
 
         try:
@@ -37,21 +49,12 @@ class SupplierDAO:
                 ORDER BY name
             """).fetchall()
 
-            return [
-                Supplier(
-                    supplier_id=row["supplier_id"],
-                    name=row["name"],
-                    phone=row["phone"] or "",
-                    email=row["email"] or "",
-                    address=row["address"] or ""
-                )
-                for row in rows
-            ]
+            return self._to_list(rows)
 
         finally:
             connection.close()
 
-    def get_by_id(self, supplier_id):
+    def get_by_id(self, supplier_id: int) -> Optional[Supplier]:
         connection = get_connection()
 
         try:
@@ -60,16 +63,7 @@ class SupplierDAO:
                 WHERE supplier_id = ?
             """, (supplier_id,)).fetchone()
 
-            if row is None:
-                return None
-
-            return Supplier(
-                supplier_id=row["supplier_id"],
-                name=row["name"],
-                phone=row["phone"] or "",
-                email=row["email"] or "",
-                address=row["address"] or ""
-            )
+            return self._to_optional(row)
 
         finally:
             connection.close()
