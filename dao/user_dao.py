@@ -1,10 +1,22 @@
 
+from typing import Optional
+
+from dao.base_dao import BaseDAO
 from database.connection import get_connection
 from models import User
 from utils.security import hash_password
 
 
-class UserDAO:
+class UserDAO(BaseDAO[User]):
+
+    def _to_object(self, row) -> User:
+        return User(
+            user_id=row["user_id"],
+            username=row["username"],
+            password_hash=row["password_hash"],
+            full_name=row["full_name"],
+            role=row["role"]
+        )
 
     def add(self, user, password):
         connection = get_connection()
@@ -30,7 +42,7 @@ class UserDAO:
         finally:
             connection.close()
 
-    def get_all(self):
+    def get_all(self) -> list[User]:
         connection = get_connection()
 
         try:
@@ -38,21 +50,12 @@ class UserDAO:
                 SELECT * FROM users ORDER BY full_name
             """).fetchall()
 
-            return [
-                User(
-                    user_id=row["user_id"],
-                    username=row["username"],
-                    password_hash=row["password_hash"],
-                    full_name=row["full_name"],
-                    role=row["role"]
-                )
-                for row in rows
-            ]
+            return self._to_list(rows)
 
         finally:
             connection.close()
 
-    def get_by_username(self, username):
+    def get_by_username(self, username: str) -> Optional[User]:
         connection = get_connection()
 
         try:
@@ -61,16 +64,7 @@ class UserDAO:
                 WHERE username = ?
             """, (username,)).fetchone()
 
-            if row is None:
-                return None
-
-            return User(
-                user_id=row["user_id"],
-                username=row["username"],
-                password_hash=row["password_hash"],
-                full_name=row["full_name"],
-                role=row["role"]
-            )
+            return self._to_optional(row)
 
         finally:
             connection.close()

@@ -1,4 +1,6 @@
 
+from typing import Any
+
 from database.connection import get_connection
 from models import Transaction
 
@@ -107,7 +109,7 @@ class TransactionDAO:
         finally:
             connection.close()
 
-    def get_all(self):
+    def get_all(self) -> list[dict[str, Any]]:
         connection = get_connection()
 
         try:
@@ -125,7 +127,7 @@ class TransactionDAO:
         finally:
             connection.close()
 
-    def get_details(self, transaction_id):
+    def get_details(self, transaction_id: int) -> list[dict[str, Any]]:
         connection = get_connection()
 
         try:
@@ -145,7 +147,7 @@ class TransactionDAO:
         finally:
             connection.close()
 
-    def get_by_type(self, transaction_type):
+    def get_by_type(self, transaction_type: str) -> list[dict[str, Any]]:
         if transaction_type not in ("MASUK", "KELUAR"):
             raise ValueError("Jenis transaksi tidak valid.")
 
@@ -162,90 +164,6 @@ class TransactionDAO:
 
         finally:
             connection.close()
-    
-
-    def delete(self, transaction_id):
-        connection = get_connection()
-
-        try:
-            # Ambil transaksi yang akan dihapus
-            transaction = connection.execute("""
-                SELECT transaction_type
-                FROM transactions
-                WHERE transaction_id = ?
-            """, (transaction_id,)).fetchone()
-
-            if transaction is None:
-                raise ValueError("Transaksi tidak ditemukan.")
-
-            transaction_type = transaction["transaction_type"]
-
-            # Ambil semua detail transaksi
-            details = connection.execute("""
-                SELECT product_id, quantity
-                FROM transaction_details
-                WHERE transaction_id = ?
-            """, (transaction_id,)).fetchall()
-
-            # Kembalikan stok setiap produk
-            for detail in details:
-                product_id = detail["product_id"]
-                quantity = detail["quantity"]
-
-                product = connection.execute("""
-                    SELECT stock
-                    FROM products
-                    WHERE product_id = ?
-                """, (product_id,)).fetchone()
-
-                if product is None:
-                    raise ValueError(
-                        f"Produk ID {product_id} tidak ditemukan."
-                    )
-
-                if transaction_type == "MASUK":
-                    new_stock = product["stock"] - quantity
-
-                    if new_stock < 0:
-                        raise ValueError(
-                            "Transaksi tidak dapat dihapus karena "
-                            "stok produk tidak mencukupi untuk "
-                            "mengembalikan kondisi sebelumnya."
-                        )
-
-                else:
-                    new_stock = product["stock"] + quantity
-
-                connection.execute("""
-                    UPDATE products
-                    SET stock = ?
-                    WHERE product_id = ?
-                """, (new_stock, product_id))
-
-            # Hapus detail transaksi
-            connection.execute("""
-                DELETE FROM transaction_details
-                WHERE transaction_id = ?
-            """, (transaction_id,))
-
-            # Hapus transaksi utama
-            connection.execute("""
-                DELETE FROM transactions
-                WHERE transaction_id = ?
-            """, (transaction_id,))
-
-            connection.commit()
-
-            return True
-
-        except Exception:
-            connection.rollback()
-            raise
-
-        finally:
-            connection.close()
-
-    
     def get_stock_movement_history(self):
         connection = get_connection()
 

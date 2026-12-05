@@ -1,6 +1,6 @@
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 
 @dataclass
@@ -13,7 +13,7 @@ class Transaction:
     notes: str = ""
     total: float = 0.0
 
-    details: list = field(default_factory=list)
+    details: list[dict[str, Any]] = field(default_factory=list)
 
     def addDetail(self, product, quantity, unit_price):
         if quantity <= 0:
@@ -36,7 +36,7 @@ class Transaction:
 
         self.calculateTotal()
 
-    def calculateTotal(self):
+    def calculateTotal(self) -> float:
         self.total = sum(
             detail["subtotal"]
             for detail in self.details
