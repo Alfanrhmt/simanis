@@ -34,10 +34,25 @@ class ProductController:
         try:
             product = self.service.get_product(product_id)
 
-            for field, value in kwargs.items():
-                if not hasattr(product, field):
-                    raise ValueError(f"Field tidak dikenal: {field}")
+            allowed_fields = {
+                "name",
+                "sku",
+                "purchase_price",
+                "selling_price",
+                "stock",
+                "min_stock",
+                "category_id",
+                "supplier_id"
+            }
 
+            unknown_fields = set(kwargs) - allowed_fields
+
+            if unknown_fields:
+                raise ValueError(
+                    f"Field tidak dikenal: {unknown_fields}"
+                )
+
+            for field, value in kwargs.items():
                 setattr(product, field, value)
 
             updated = self.service.update_product(product)

@@ -845,11 +845,11 @@ class TransactionPage(QWidget):
         )
 
         self.date_input.setMinimumDate(
-            QDate(2000, 1, 1)
+            QDate(2026, 1, 1)
         )
 
         self.date_input.setDate(
-            QDate(2000, 1, 1)
+            QDate(2026, 1, 1)
         )
 
         self.date_input.setSpecialValueText(
